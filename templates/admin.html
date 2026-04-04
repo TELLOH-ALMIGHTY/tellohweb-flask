@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %} — Admin Panel{% endblock %}
+{% block page_title %}⚙️ Admin Panel{% endblock %}
+
+{% block content %}
+<div class="stats-grid" style="margin-bottom:28px">
+  <div class="stat-card">
+    <div class="stat-label">Total Products</div>
+    <div class="stat-val blue">{{ stats.total }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Categories</div>
+    <div class="stat-val">{{ stats.categories }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Low Stock</div>
+    <div class="stat-val warn">{{ stats.low_stock }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Inventory Value</div>
+    <div class="stat-val green">${{ "%.0f"|format(stats.total_value) }}</div>
+  </div>
+</div>
+
+<div class="section-head">
+  <h2>Product Inventory</h2>
+  <button class="btn btn-primary" onclick="document.getElementById('add-modal').classList.add('open')">
+    + Add Product
+  </button>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Image</th>
+          <th>Name</th>
+          <th>Category</th>
+          <th>Price</th>
+          <th>Stock</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in products %}
+        <tr>
+          <td>
+            <img src="{{ p.image_url or 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400' }}"
+                 alt="{{ p.name }}" class="product-thumb" />
+          </td>
+          <td style="font-weight:600">{{ p.name }}</td>
+          <td style="text-transform:capitalize;color:var(--muted)">{{ p.category }}</td>
+          <td style="font-weight:700;color:var(--blue)">${{ "%.2f"|format(p.price) }}</td>
+          <td>{{ p.stock }}</td>
+          <td>
+            <span class="badge-stock {% if p.stock == 0 %}badge-out{% elif p.stock < 5 %}badge-low{% else %}badge-ok{% endif %}">
+              {% if p.stock == 0 %}Out{% elif p.stock < 5 %}Low{% else %}OK{% endif %}
+            </span>
+          </td>
+          <td>
+            <div style="display:flex;gap:6px">
+            <button class="btn btn-outline btn-sm"
+                onclick="openEdit({{ p.id }}, '{{ p.name|e }}', '{{ p.category }}', {{ p.price }}, {{ p.stock }}, '{{ p.image_url or '' }}', '{{ p.description|e if p.description else '' }}')">
+                ✏️ Edit
+              </button>
+              <form method="POST" action="/admin/delete/{{ p.id }}"
+                    onsubmit="return confirm('Delete {{ p.name|e }}?')">
+                <button type="submit" class="btn btn-danger btn-sm">🗑</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add Product Modal -->
+<div class="modal-overlay" id="add-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Add New Product</h3>
+      <button class="modal-close" onclick="document.getElementById('add-modal').classList.remove('open')">×</button>
+    </div>
+    <form method="POST" action="/admin/add">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Product Name *</label>
+          <input type="text" name="name" placeholder="e.g. Shower Head Pro" required />
+        </div>
+        <div class="form-group">
+          <label>Category *</label>
+          <select name="category" required>
+            <option value="">— Select —</option>
+            {% for c in categories %}
+            <option value="{{ c.id }}">{{ c.icon }} {{ c.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Price ($)</label>
+          <input type="number" name="price" step="0.01" min="0" placeholder="0.00" required />
+        </div>
+        <div class="form-group">
+          <label>Stock Qty</label>
+          <input type="number" name="stock" min="0" placeholder="0" required />
+        </div>
+        <div class="form-group full">
+          <label>Image URL</label>
+          <input type="url" name="image_url" placeholder="https://images.unsplash.com/…" />
+        </div>
+        <div class="form-group full">
+          <label>Description</label>
+          <textarea name="description" placeholder="Short product description…"></textarea>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:20px">
+        <button type="submit" class="btn btn-primary">Add Product</button>
+        <button type="button" class="btn btn-outline"
+          onclick="document.getElementById('add-modal').classList.remove('open')">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Product Modal -->
+<div class="modal-overlay" id="edit-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Edit Product</h3>
+      <button class="modal-close" onclick="document.getElementById('edit-modal').classList.remove('open')">×</button>
+    </div>
+    <form method="POST" id="edit-form" action="">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Product Name *</label>
+          <input type="text" name="name" id="edit-name" required />
+        </div>
+        <div class="form-group">
+          <label>Category *</label>
+          <select name="category" id="edit-category" required>
+            {% for c in categories %}
+            <option value="{{ c.id }}">{{ c.icon }} {{ c.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Price ($)</label>
+          <input type="number" name="price" id="edit-price" step="0.01" min="0" required />
+        </div>
+        <div class="form-group">
+          <label>Stock Qty</label>
+          <input type="number" name="stock" id="edit-stock" min="0" required />
+        </div>
+        <div class="form-group full">
+          <label>Image URL</label>
+          <input type="url" name="image_url" id="edit-image" placeholder="https://…" />
+        </div>
+        <div class="form-group full">
+          <label>Description</label>
+          <textarea name="description" id="edit-desc"></textarea>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:20px">
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+        <button type="button" class="btn btn-outline"
+          onclick="document.getElementById('edit-modal').classList.remove('open')">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openEdit(id, name, category, price, stock, imageUrl, description) {
+  document.getElementById('edit-form').action = '/admin/edit/' + id;
+  document.getElementById('edit-name').value     = name;
+  document.getElementById('edit-category').value = category;
+  document.getElementById('edit-price').value    = price;
+  document.getElementById('edit-stock').value    = stock;
+  document.getElementById('edit-image').value    = imageUrl;
+  document.getElementById('edit-desc').value     = description;
+  document.getElementById('edit-modal').classList.add('open');
+}
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', function(e) {
+    if (e.target === this) this.classList.remove('open');
+  });
+});
+</script>
+{% endblock %}

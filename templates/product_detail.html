@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TellohWeb | {{ product.name if product else 'Product Detail' }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='product_detail.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+
+<main class="main-content">
+    {% if product %}
+    <div class="detail-container">
+        <div class="product-gallery">
+            <img src="{{ url_for('static', filename=product.img) }}" alt="{{ product.name }}">
+        </div>
+
+        <div class="product-specs">
+            <nav class="breadcrumb">
+                <a href="/">Home</a> /
+                <a href="/category/{{ product.category }}">{{ product.category | capitalize }}</a>
+            </nav>
+
+            <h1>{{ product.name }}</h1>
+            <div class="price-tag">${{ "{:,.2f}".format(product.price) }}</div>
+
+            <div class="stock-dashboard">
+                <p><strong><i class="fas fa-box"></i> Stock Status:</strong>
+                    {% if product.stock > 5 %}
+                        {{ product.stock }} units available
+                    {% elif product.stock > 0 %}
+                        Only {{ product.stock }} left — order soon!
+                    {% else %}
+                        Out of stock
+                    {% endif %}
+                </p>
+                <p><strong><i class="fas fa-calendar-alt"></i> Expiry / Warranty:</strong>
+                    {{ product.extra_info }}
+                </p>
+            </div>
+
+            <div class="add-to-cart-section">
+                <label for="qty">Qty:</label>
+                <input type="number" id="qty" value="1" min="1" max="{{ product.stock }}">
+                <button class="btn-main">
+                    <i class="fas fa-shopping-cart"></i> Add to Cart
+                </button>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <p style="text-align:center; padding:60px; color:#64748b;">Product not found.</p>
+    {% endif %}
+</main>
+
+</body>
+</html>

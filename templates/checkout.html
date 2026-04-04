@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %} — Checkout{% endblock %}
+{% block page_title %}💳 Checkout{% endblock %}
+
+{% block content %}
+<div class="checkout-layout">
+  <div class="card">
+    <h3 style="font-size:17px;font-weight:700;margin-bottom:20px">Delivery & Payment</h3>
+    <form method="POST" action="/checkout/place">
+      <div style="margin-bottom:20px">
+        <div style="font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px">
+          Delivery Address
+        </div>
+        <div class="form-grid" style="margin-bottom:12px">
+          <div class="form-group"><label>First Name</label><input type="text" placeholder="John" required /></div>
+          <div class="form-group"><label>Last Name</label><input type="text" placeholder="Doe" required /></div>
+          <div class="form-group full"><label>Address</label><input type="text" placeholder="123 Main St" required /></div>
+          <div class="form-group"><label>City</label><input type="text" placeholder="New York" required /></div>
+          <div class="form-group"><label>ZIP Code</label><input type="text" placeholder="10001" required /></div>
+        </div>
+      </div>
+
+      <div style="border-top:1px solid var(--border);padding-top:20px;margin-top:4px">
+        <div style="font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px">
+          Payment Method
+        </div>
+        <div style="display:flex;gap:10px;margin-bottom:16px">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:500">
+            <input type="radio" name="payment" value="card" checked /> Credit Card
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:500">
+            <input type="radio" name="payment" value="paypal" /> PayPal
+          </label>
+        </div>
+        <div class="form-grid">
+          <div class="form-group full"><label>Card Number</label><input type="text" placeholder="1234 5678 9012 3456" /></div>
+          <div class="form-group"><label>Expiry</label><input type="text" placeholder="MM/YY" /></div>
+          <div class="form-group"><label>CVV</label><input type="text" placeholder="123" /></div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-success" style="width:100%;margin-top:24px;padding:14px;font-size:16px">
+        ✅ Place Order — ${{ "%.2f"|format(total) }}
+      </button>
+    </form>
+  </div>
+
+  <div>
+    <div class="card">
+      <h3 style="font-size:16px;font-weight:700;margin-bottom:16px">Order Summary</h3>
+      {% for item in items %}
+      <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px">
+        <span>{{ item.name }} × {{ item.qty }}</span>
+        <span style="font-weight:600">${{ "%.2f"|format(item.line_total) }}</span>
+      </div>
+      {% endfor %}
+      <div class="summary-row" style="margin-top:8px"><span>Subtotal</span><span>${{ "%.2f"|format(subtotal) }}</span></div>
+      <div class="summary-row"><span>Tax (10%)</span><span>${{ "%.2f"|format(tax) }}</span></div>
+      <div class="summary-row total"><span>Total</span><span>${{ "%.2f"|format(total) }}</span></div>
+    </div>
+    <a href="/cart" class="btn btn-outline" style="width:100%;margin-top:12px;justify-content:center">
+      ← Edit Cart
+    </a>
+  </div>
+</div>
+{% endblock %}

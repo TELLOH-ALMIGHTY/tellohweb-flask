@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %} — Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="hero">
+  <h1>Everything you need.<br>Delivered instantly.</h1>
+  <p>Browse our premium selection across 5 categories with real-time inventory tracking.</p>
+  <form method="GET" action="/" class="search-bar">
+    <input type="text" name="q" value="{{ q }}" placeholder="Search products…" />
+    <button type="submit">Search</button>
+  </form>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">Total Products</div>
+    <div class="stat-val blue">{{ stats.total }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Categories</div>
+    <div class="stat-val">{{ stats.categories }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Low Stock Alerts</div>
+    <div class="stat-val warn">{{ stats.low_stock }}</div>
+  </div>
+</div>
+
+<div class="section-head">
+  <h2>{% if q %}Results for "{{ q }}"{% else %}All Products{% endif %}</h2>
+  {% if q %}<a href="/" class="btn btn-outline btn-sm">Clear search</a>{% endif %}
+</div>
+
+{% if products %}
+<div class="product-grid">
+  {% for p in products %}
+  <div class="product-card">
+    <a href="/product/{{ p.id }}">
+      <img src="{{ p.image_url or 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400' }}"
+           alt="{{ p.name }}" loading="lazy" />
+    </a>
+    <div class="product-card-body">
+      <a href="/product/{{ p.id }}" class="product-card-name">{{ p.name }}</a>
+      <span class="product-card-cat">{{ p.category }}</span>
+      <span class="badge-stock {% if p.stock == 0 %}badge-out{% elif p.stock < 5 %}badge-low{% else %}badge-ok{% endif %}">
+        {% if p.stock == 0 %}Out of stock{% elif p.stock < 5 %}Low stock ({{ p.stock }}){% else %}In stock{% endif %}
+      </span>
+      <div class="product-card-price">${{ "%.2f"|format(p.price) }}</div>
+    </div>
+    <div class="product-card-footer">
+      <form method="POST" action="/cart/add/{{ p.id }}">
+        <input type="hidden" name="qty" value="1" />
+        <button type="submit" class="btn btn-primary" style="width:100%"
+          {% if p.stock == 0 %}disabled{% endif %}>
+          {% if p.stock == 0 %}Out of Stock{% else %}Add to Cart{% endif %}
+        </button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <div class="icon">🔍</div>
+  <h3>No products found</h3>
+  <p>Try a different search term.</p>
+</div>
+{% endif %}
+{% endblock %}
