@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}TellohWeb — Boutique en ligne{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <a href="{{ url_for('index') }}" class="sidebar-brand">
+        <span class="brand-mark">TW</span>
+        <span>TellohWeb</span>
+      </a>
+
+      <div class="sidebar-group">
+        <div class="sidebar-label">Boutique</div>
+        <a href="{{ url_for('index') }}" class="nav-link {% if request.endpoint == 'index' and not active_cat %}active{% endif %}">
+          <span>🏠</span> Tous les produits
+        </a>
+        <a href="{{ url_for('cart_view') }}" class="nav-link {% if request.endpoint == 'cart_view' %}active{% endif %}">
+          <span>🛒</span> Mon panier ({{ cart_count }})
+        </a>
+      </div>
+
+      <div class="sidebar-group">
+        <div class="sidebar-label">Catégories</div>
+        {% for c in categories %}
+          <a href="{{ url_for('index', cat=c.id) }}" class="nav-link {% if active_cat == c.id %}active{% endif %}">
+            <span>{{ c.icon }}</span> {{ c.label }}
+          </a>
+        {% endfor %}
+      </div>
+
+      <div class="sidebar-foot">
+        <p><strong>Paiements acceptés</strong></p>
+        <p>Cash à la réception • MTN MoMo • Orange Money</p>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu">☰</button>
+          <form action="{{ url_for('index') }}" method="get" class="top-search">
+            <input type="text" name="q" value="{{ q|default('') }}" placeholder="Rechercher un produit..." />
+            <button type="submit" class="btn btn-primary btn-sm">Rechercher</button>
+          </form>
+        </div>
+
+        <a href="{{ url_for('cart_view') }}" class="cart-btn">
+          <span>🛒 Panier</span>
+          <span class="cart-count">{{ cart_count }}</span>
+        </a>
+      </header>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="alerts">
+            {% for category, message in messages %}
+              <div class="alert alert-{{ category }}">
+                <span>{{ message }}</span>
+                <button type="button" class="alert-close" aria-label="Fermer">×</button>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <main class="content">
+        {% block content %}{% endblock %}
+      </main>
+
+      <footer class="site-footer">
+        © 2026 <strong>TellohWeb</strong> — Développé par Telloh. Tous droits réservés.
+      </footer>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

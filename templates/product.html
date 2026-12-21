@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}{{ product['name'] }} — TellohWeb{% endblock %}
+
+{% block content %}
+{% set cat = cat_map.get(product['category']) %}
+<p style="margin-bottom: 16px; font-size: 0.88rem; color: var(--muted);">
+  <a href="{{ url_for('index') }}" style="color: var(--blue); font-weight: 600;">← Retour au catalogue</a>
+</p>
+
+<div class="panel split">
+  <div class="detail-img">
+    {% if product['image_url'] %}
+      <img src="{{ product['image_url'] }}" alt="{{ product['name'] }}" />
+    {% else %}
+      <span style="font-size: 5rem;">{{ cat.icon if cat else '📦' }}</span>
+    {% endif %}
+  </div>
+
+  <div>
+    <span class="product-cat">{{ cat.label if cat else product['category'] }}</span>
+    <h1 style="font-size: 1.7rem; margin: 6px 0 10px;">{{ product['name'] }}</h1>
+    <div style="font-size: 1.6rem; font-weight: 800; color: var(--blue-dk); margin-bottom: 14px;">
+      {{ product['price']|fcfa }}
+    </div>
+
+    <p style="color: var(--muted); margin-bottom: 18px;">
+      {{ product['description'] or "Aucune description détaillée pour le moment." }}
+    </p>
+
+    <p style="font-size: 0.88rem; margin-bottom: 18px;">
+      <strong>Disponibilité :</strong>
+      {% if product['stock'] > 0 %}
+        <span style="color: var(--success); font-weight: 600;">{{ product['stock'] }} en stock</span>
+      {% else %}
+        <span style="color: var(--danger); font-weight: 600;">Rupture de stock</span>
+      {% endif %}
+    </p>
+
+    {% if product['stock'] > 0 %}
+      <form action="{{ url_for('cart_add', pid=product['id']) }}" method="post" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <input type="number" name="qty" value="1" min="1" max="{{ product['stock'] }}" style="width:90px; padding:10px; border:1px solid var(--border); border-radius:8px;" />
+        <button type="submit" class="btn btn-primary">Ajouter au panier</button>
+      </form>
+    {% endif %}
+
+    <div style="margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 0.84rem; color: var(--muted);">
+      Modes de paiement : Cash à la réception, MTN Mobile Money, Orange Money ou autre arrangement.
+    </div>
+  </div>
+</div>
+
+{% if related %}
+  <h2 style="font-size: 1.2rem; margin: 26px 0 14px;">Produits similaires</h2>
+  <div class="products-grid">
+    {% for p in related %}
+      <article class="product-card">
+        <a href="{{ url_for('product_detail', pid=p['id']) }}" class="product-thumb">
+          {% if p['image_url'] %}
+            <img src="{{ p['image_url'] }}" alt="{{ p['name'] }}" />
+          {% else %}
+            <span class="thumb-placeholder">{{ cat.icon if cat else '📦' }}</span>
+          {% endif %}
+        </a>
+        <div class="product-body">
+          <a href="{{ url_for('product_detail', pid=p['id']) }}" class="product-title">{{ p['name'] }}</a>
+          <div class="product-price">{{ p['price']|fcfa }}</div>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Mon panier — TellohWeb{% endblock %}
+
+{% block content %}
+<h1 style="font-size: 1.5rem; margin-bottom: 18px;">Mon panier</h1>
+
+{% if items %}
+  <div class="panel table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Produit</th>
+          <th>Prix unitaire</th>
+          <th>Quantité</th>
+          <th>Sous-total</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+          <tr>
+            <td><strong>{{ item.name }}</strong></td>
+            <td>{{ item.price|fcfa }}</td>
+            <td>
+              <form action="{{ url_for('cart_update', pid=item.id) }}" method="post" style="display:flex; gap:6px; align-items:center;">
+                <input type="number" name="qty" value="{{ item.qty }}" min="0" max="{{ item.stock }}" style="width:68px; padding:6px; border:1px solid var(--border); border-radius:6px;" />
+                <button type="submit" class="btn btn-outline btn-sm">OK</button>
+              </form>
+            </td>
+            <td><strong>{{ item.line_total|fcfa }}</strong></td>
+            <td>
+              <form action="{{ url_for('cart_remove', pid=item.id) }}" method="post">
+                <button type="submit" class="btn btn-danger btn-sm">Retirer</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="panel" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
+    <div>
+      <div style="font-size:0.85rem; color:var(--muted);">Total à payer</div>
+      <div style="font-size:1.6rem; font-weight:800; color:var(--blue-dk);">{{ subtotal|fcfa }}</div>
+    </div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <form action="{{ url_for('cart_clear') }}" method="post">
+        <button type="submit" class="btn btn-outline">Vider le panier</button>
+      </form>
+      <a href="{{ url_for('checkout') }}" class="btn btn-primary">Passer la commande →</a>
+    </div>
+  </div>
+{% else %}
+  <div class="empty-state">
+    <h3>Votre panier est vide</h3>
+    <p style="margin: 8px 0 16px;">Découvrez nos articles et ajoutez vos produits préférés.</p>
+    <a href="{{ url_for('index') }}" class="btn btn-primary btn-sm">Parcourir la boutique</a>
+  </div>
+{% endif %}
+{% endblock %}

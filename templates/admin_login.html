@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Accès sécurisé — TellohWeb</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body class="auth-page">
+  <div class="auth-card">
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:20px;">
+      <span class="brand-mark">TW</span>
+      <div>
+        <h1 style="font-size:1.2rem; color:var(--blue); line-height:1.1;">Administration</h1>
+        <p style="font-size:0.78rem; color:var(--muted);">Espace réservé</p>
+      </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }}" style="margin-bottom:12px;">
+            <span>{{ message }}</span>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <form method="post">
+      <div class="field">
+        <label for="username">Identifiant</label>
+        <input type="text" id="username" name="username" required autocomplete="username" />
+      </div>
+      <div class="field">
+        <label for="password">Mot de passe</label>
+        <input type="password" id="password" name="password" required autocomplete="current-password" />
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Se connecter</button>
+    </form>
+
+    <p style="text-align:center; margin-top:16px; font-size:0.82rem;">
+      <a href="{{ url_for('index') }}" style="color:var(--muted);">← Retour à la boutique</a>
+    </p>
+  </div>
+</body>
+</html>
