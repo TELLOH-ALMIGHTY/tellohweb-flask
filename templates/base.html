@@ -1,309 +1,83 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TellohWeb{% block title %} — Shop{% endblock %}</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    :root {
-      --blue:    #2563eb;
-      --blue-dk: #1d4ed8;
-      --blue-lt: #eff6ff;
-      --bg:      #f8fafc;
-      --sidebar: #ffffff;
-      --card:    #ffffff;
-      --border:  #e2e8f0;
-      --text:    #1e293b;
-      --muted:   #64748b;
-      --danger:  #ef4444;
-      --success: #22c55e;
-      --warn:    #f59e0b;
-      --radius:  12px;
-      --shadow:  0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
-      --shadow-md: 0 4px 12px rgba(0,0,0,.1);
-      --sidebar-w: 240px;
-    }
-    body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
-
-    /* Sidebar */
-    .sidebar {
-      width: var(--sidebar-w); background: var(--sidebar); border-right: 1px solid var(--border);
-      display: flex; flex-direction: column; position: fixed; top: 0; left: 0; height: 100vh;
-      overflow-y: auto; z-index: 100;
-    }
-    .sidebar-logo {
-      display: flex; align-items: center; gap: 10px; padding: 20px 20px 16px;
-      font-weight: 800; font-size: 18px; color: var(--blue); border-bottom: 1px solid var(--border);
-      text-decoration: none;
-    }
-    .sidebar-logo svg { width: 28px; height: 28px; }
-    .sidebar-section { padding: 12px 0; border-bottom: 1px solid var(--border); }
-    .sidebar-label { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase;
-      letter-spacing: .08em; padding: 0 16px 6px; }
-    .sidebar-link {
-      display: flex; align-items: center; gap: 10px; padding: 9px 16px;
-      text-decoration: none; color: var(--muted); font-size: 14px; font-weight: 500;
-      border-radius: 8px; margin: 1px 8px; transition: background .15s, color .15s;
-    }
-    .sidebar-link:hover { background: var(--blue-lt); color: var(--blue); }
-    .sidebar-link.active { background: var(--blue); color: #fff; }
-    .sidebar-link .icon { font-size: 16px; width: 20px; text-align: center; }
-    .sidebar-bottom { margin-top: auto; padding: 16px; border-top: 1px solid var(--border); }
-
-    /* Main */
-    .main { margin-left: var(--sidebar-w); flex: 1; display: flex; flex-direction: column; min-height: 100vh; }
-    .topbar {
-      background: var(--card); border-bottom: 1px solid var(--border);
-      padding: 14px 28px; display: flex; align-items: center; justify-content: space-between;
-      position: sticky; top: 0; z-index: 50;
-    }
-    .topbar-title { font-size: 16px; font-weight: 600; }
-    .topbar-right { display: flex; gap: 12px; align-items: center; }
-    .btn {
-      display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px;
-      border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer;
-      border: none; text-decoration: none; transition: opacity .15s, transform .1s;
-    }
-    .btn:hover { opacity: .9; transform: translateY(-1px); }
-    .btn:active { transform: translateY(0); }
-    .btn-primary  { background: var(--blue); color: #fff; }
-    .btn-outline  { background: transparent; border: 1.5px solid var(--border); color: var(--text); }
-    .btn-danger   { background: var(--danger); color: #fff; }
-    .btn-success  { background: var(--success); color: #fff; }
-    .btn-sm { padding: 5px 12px; font-size: 13px; }
-    .cart-badge {
-      background: var(--blue); color: #fff; border-radius: 99px;
-      padding: 7px 16px; font-weight: 700; font-size: 14px; text-decoration: none;
-      display: flex; align-items: center; gap: 8px;
-    }
-    .cart-badge .count {
-      background: #fff; color: var(--blue); border-radius: 99px;
-      padding: 1px 7px; font-size: 12px; font-weight: 700;
-    }
-
-    /* Page content */
-    .content { padding: 28px; flex: 1; }
-
-    /* Alerts */
-    .alert-bar { padding: 14px 28px; }
-    .alert {
-      padding: 12px 18px; border-radius: 8px; font-size: 14px; font-weight: 500;
-      display: flex; align-items: center; gap: 8px;
-    }
-    .alert-success { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
-    .alert-error   { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
-
-    /* Hero */
-    .hero {
-      background: linear-gradient(135deg, var(--blue) 0%, #1e40af 100%);
-      border-radius: var(--radius); padding: 48px 40px; margin-bottom: 28px; color: #fff;
-    }
-    .hero h1 { font-size: 36px; font-weight: 800; line-height: 1.2; margin-bottom: 10px; }
-    .hero p  { opacity: .85; font-size: 16px; margin-bottom: 24px; }
-    .search-bar {
-      display: flex; gap: 10px;
-    }
-    .search-bar input {
-      flex: 1; max-width: 440px; padding: 12px 16px; border-radius: 8px;
-      border: none; font-size: 15px; outline: none;
-    }
-    .search-bar button {
-      padding: 12px 24px; background: #fff; color: var(--blue); border: none;
-      border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 15px;
-    }
-
-    /* Stats */
-    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 28px; }
-    .stat-card {
-      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 20px 24px; box-shadow: var(--shadow);
-    }
-    .stat-label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 8px; }
-    .stat-val   { font-size: 32px; font-weight: 800; }
-    .stat-val.blue { color: var(--blue); }
-    .stat-val.warn { color: var(--warn); }
-    .stat-val.green{ color: var(--success); }
-
-    /* Section heading */
-    .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
-    .section-head h2 { font-size: 20px; font-weight: 700; }
-
-    /* Product grid */
-    .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; }
-    .product-card {
-      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-      box-shadow: var(--shadow); overflow: hidden; transition: box-shadow .2s, transform .2s;
-      display: flex; flex-direction: column;
-    }
-    .product-card:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
-    .product-card img  { width: 100%; height: 180px; object-fit: cover; }
-    .product-card-body { padding: 14px; flex: 1; display: flex; flex-direction: column; gap: 6px; }
-    .product-card-name { font-weight: 600; font-size: 15px; text-decoration: none; color: var(--text); }
-    .product-card-name:hover { color: var(--blue); }
-    .product-card-cat  { font-size: 12px; color: var(--muted); text-transform: capitalize; }
-    .product-card-price{ font-size: 18px; font-weight: 700; color: var(--blue); margin-top: auto; }
-    .badge-stock { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px;
-      border-radius: 99px; }
-    .badge-ok   { background: #f0fdf4; color: #15803d; }
-    .badge-low  { background: #fef3c7; color: #92400e; }
-    .badge-out  { background: #fef2f2; color: #b91c1c; }
-    .product-card-footer { padding: 0 14px 14px; }
-
-    /* Cards generic */
-    .card {
-      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-      box-shadow: var(--shadow); padding: 24px;
-    }
-
-    /* Table */
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    th { background: var(--bg); color: var(--muted); font-weight: 600; font-size: 12px;
-      text-transform: uppercase; letter-spacing: .06em; padding: 10px 14px; text-align: left;
-      border-bottom: 1px solid var(--border); }
-    td { padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-    tr:last-child td { border-bottom: none; }
-    tr:hover td { background: var(--blue-lt); }
-    .product-thumb { width: 48px; height: 40px; object-fit: cover; border-radius: 6px; }
-
-    /* Form */
-    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    .form-group { display: flex; flex-direction: column; gap: 6px; }
-    .form-group.full { grid-column: 1 / -1; }
-    label { font-size: 13px; font-weight: 600; color: var(--text); }
-    input, select, textarea {
-      padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 8px;
-      font-size: 14px; font-family: inherit; background: var(--bg); outline: none;
-      transition: border-color .15s;
-    }
-    input:focus, select:focus, textarea:focus { border-color: var(--blue); background: #fff; }
-    textarea { resize: vertical; min-height: 80px; }
-
-    /* Category chips */
-    .cat-chips { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
-    .cat-chip {
-      display: flex; align-items: center; gap: 6px; padding: 8px 16px;
-      background: var(--card); border: 1.5px solid var(--border); border-radius: 99px;
-      text-decoration: none; color: var(--text); font-size: 14px; font-weight: 500;
-      transition: border-color .15s, background .15s;
-    }
-    .cat-chip:hover, .cat-chip.active { border-color: var(--blue); background: var(--blue-lt); color: var(--blue); }
-
-    /* Product detail */
-    .product-detail { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: start; }
-    .product-detail img { width: 100%; border-radius: var(--radius); box-shadow: var(--shadow-md); }
-    .product-detail h1 { font-size: 28px; font-weight: 800; margin-bottom: 8px; }
-    .product-detail .price { font-size: 32px; font-weight: 800; color: var(--blue); margin: 16px 0; }
-    .product-detail p { color: var(--muted); line-height: 1.7; margin-bottom: 20px; }
-    .qty-row { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-    .qty-row input { width: 70px; text-align: center; }
-
-    /* Cart */
-    .cart-layout { display: grid; grid-template-columns: 1fr 340px; gap: 24px; align-items: start; }
-    .cart-item { display: flex; align-items: center; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--border); }
-    .cart-item:last-child { border-bottom: none; }
-    .cart-item img { width: 72px; height: 60px; object-fit: cover; border-radius: 8px; }
-    .cart-item-info { flex: 1; }
-    .cart-item-info h4 { font-weight: 600; font-size: 15px; }
-    .cart-item-info p  { font-size: 13px; color: var(--muted); }
-    .cart-item-qty { display: flex; align-items: center; gap: 8px; }
-    .cart-item-qty input { width: 56px; text-align: center; padding: 6px; }
-    .cart-item-price { font-weight: 700; font-size: 16px; min-width: 80px; text-align: right; }
-    .summary-row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 15px; }
-    .summary-row.total { font-weight: 700; font-size: 18px; border-top: 2px solid var(--border); margin-top: 8px; padding-top: 16px; }
-
-    /* Checkout */
-    .checkout-layout { display: grid; grid-template-columns: 1fr 360px; gap: 24px; align-items: start; }
-
-    /* Admin modal overlay */
-    .modal-overlay {
-      display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45);
-      z-index: 200; align-items: center; justify-content: center;
-    }
-    .modal-overlay.open { display: flex; }
-    .modal {
-      background: #fff; border-radius: var(--radius); box-shadow: 0 20px 60px rgba(0,0,0,.2);
-      width: 560px; max-width: 95vw; max-height: 90vh; overflow-y: auto; padding: 28px;
-    }
-    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-    .modal-head h3 { font-size: 18px; font-weight: 700; }
-    .modal-close { background: none; border: none; font-size: 24px; cursor: pointer; color: var(--muted); padding: 0 6px; }
-    .modal-close:hover { color: var(--danger); }
-
-    /* Responsive */
-    @media (max-width: 768px) {
-      .sidebar { width: 100%; height: auto; position: relative; }
-      .main { margin-left: 0; }
-      .product-detail, .cart-layout, .checkout-layout { grid-template-columns: 1fr; }
-      .form-grid { grid-template-columns: 1fr; }
-    }
-
-    .empty-state { text-align: center; padding: 60px 20px; color: var(--muted); }
-    .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
-    .empty-state h3 { font-size: 20px; font-weight: 600; margin-bottom: 8px; color: var(--text); }
-    .breadcrumb { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin-bottom: 20px; }
-    .breadcrumb a { color: var(--blue); text-decoration: none; }
-    .breadcrumb a:hover { text-decoration: underline; }
-  </style>
+  <title>{% block title %}TellohWeb — Boutique en ligne{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
 </head>
 <body>
-  <aside class="sidebar">
-    <a href="/" class="sidebar-logo">
-      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h18a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm9 3L8 10h3v4h2v-4h3l-4-4z"/></svg>
-      TellohWeb
-    </a>
-    <div class="sidebar-section">
-      <div class="sidebar-label">Main</div>
-      <a href="/" class="sidebar-link {% if request.endpoint == 'index' %}active{% endif %}">
-        <span class="icon">🏠</span> Dashboard
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <a href="{{ url_for('index') }}" class="sidebar-brand">
+        <span class="brand-mark">TW</span>
+        <span>TellohWeb</span>
       </a>
-    </div>
-    <div class="sidebar-section">
-      <div class="sidebar-label">Categories</div>
-      {% for cat in categories %}
-      <a href="/category/{{ cat.id }}" class="sidebar-link {% if request.endpoint == 'category' and request.view_args.cat_id == cat.id %}active{% endif %}">
-        <span class="icon">{{ cat.icon }}</span> {{ cat.label }}
-      </a>
-      {% endfor %}
-    </div>
-    <div class="sidebar-section">
-      <div class="sidebar-label">Account</div>
-      <a href="/admin" class="sidebar-link {% if request.endpoint in ['admin','admin_add','admin_edit','admin_delete'] %}active{% endif %}">
-        <span class="icon">⚙️</span> Admin Panel
-      </a>
-    </div>
-  </aside>
 
-  <div class="main">
-    <header class="topbar">
-      <span class="topbar-title">{% block page_title %}TellohWeb{% endblock %}</span>
-      <div class="topbar-right">
-        <a href="/cart" class="cart-badge">
-          🛒 Cart <span class="count">{{ cart_count }}</span>
+      <div class="sidebar-group">
+        <div class="sidebar-label">Boutique</div>
+        <a href="{{ url_for('index') }}" class="nav-link {% if request.endpoint == 'index' and not active_cat %}active{% endif %}">
+          <span>🏠</span> Tous les produits
+        </a>
+        <a href="{{ url_for('cart_view') }}" class="nav-link {% if request.endpoint == 'cart_view' %}active{% endif %}">
+          <span>🛒</span> Mon panier ({{ cart_count }})
         </a>
       </div>
-    </header>
 
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        <div class="alert-bar">
-          {% for cat, msg in messages %}
-          <div class="alert alert-{{ 'success' if cat == 'success' else 'error' }}">
-            {{ '✅' if cat == 'success' else '❌' }} {{ msg }}
-          </div>
-          {% endfor %}
+      <div class="sidebar-group">
+        <div class="sidebar-label">Catégories</div>
+        {% for c in categories %}
+          <a href="{{ url_for('index', cat=c.id) }}" class="nav-link {% if active_cat == c.id %}active{% endif %}">
+            <span>{{ c.icon }}</span> {{ c.label }}
+          </a>
+        {% endfor %}
+      </div>
+
+      <div class="sidebar-foot">
+        <p><strong>Paiements acceptés</strong></p>
+        <p>Cash à la réception • MTN MoMo • Orange Money</p>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu">☰</button>
+          <form action="{{ url_for('index') }}" method="get" class="top-search">
+            <input type="text" name="q" value="{{ q|default('') }}" placeholder="Rechercher un produit..." />
+            <button type="submit" class="btn btn-primary btn-sm">Rechercher</button>
+          </form>
         </div>
-      {% endif %}
-    {% endwith %}
 
-    <div class="content">
-      {% block content %}{% endblock %}
+        <a href="{{ url_for('cart_view') }}" class="cart-btn">
+          <span>🛒 Panier</span>
+          <span class="cart-count">{{ cart_count }}</span>
+        </a>
+      </header>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="alerts">
+            {% for category, message in messages %}
+              <div class="alert alert-{{ category }}">
+                <span>{{ message }}</span>
+                <button type="button" class="alert-close" aria-label="Fermer">×</button>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <main class="content">
+        {% block content %}{% endblock %}
+      </main>
+
+      <footer class="site-footer">
+        © 2026 <strong>TellohWeb</strong> — Développé par Telloh. Tous droits réservés.
+      </footer>
     </div>
   </div>
 
-  {% block scripts %}{% endblock %}
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>

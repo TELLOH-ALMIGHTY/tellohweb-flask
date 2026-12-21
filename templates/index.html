@@ -1,70 +1,91 @@
 {% extends "base.html" %}
-{% block title %} — Dashboard{% endblock %}
-{% block page_title %}Dashboard{% endblock %}
+{% block title %}TellohWeb — Catalogue{% endblock %}
 
 {% block content %}
-<div class="hero">
-  <h1>Everything you need.<br>Delivered instantly.</h1>
-  <p>Browse our premium selection across 5 categories with real-time inventory tracking.</p>
-  <form method="GET" action="/" class="search-bar">
-    <input type="text" name="q" value="{{ q }}" placeholder="Search products…" />
-    <button type="submit">Search</button>
-  </form>
-</div>
+<section class="hero">
+  <div>
+    <h1>Des produits utiles, livrés simplement.</h1>
+    <p>Commandez en quelques clics sur TellohWeb et réglez à la réception en cash, par MTN Mobile Money ou Orange Money.</p>
+    <div class="hero-pills">
+      <span class="hero-pill">💵 Cash à la livraison</span>
+      <span class="hero-pill">📱 MTN MoMo &amp; Orange Money</span>
+      <span class="hero-pill">🚚 Suivi rapide</span>
+    </div>
+  </div>
+  <div class="hero-stats">
+    <div class="hero-stat">
+      <strong>{{ total_products }}</strong>
+      <span>Produits</span>
+    </div>
+    <div class="hero-stat">
+      <strong>{{ in_stock_count }}</strong>
+      <span>En stock</span>
+    </div>
+  </div>
+</section>
 
-<div class="stats-grid">
-  <div class="stat-card">
-    <div class="stat-label">Total Products</div>
-    <div class="stat-val blue">{{ stats.total }}</div>
+<div class="toolbar">
+  <div class="chips">
+    <a href="{{ url_for('index', q=q) }}" class="chip {% if not active_cat %}active{% endif %}">Tous</a>
+    {% for c in categories %}
+      <a href="{{ url_for('index', cat=c.id, q=q) }}" class="chip {% if active_cat == c.id %}active{% endif %}">
+        {{ c.icon }} {{ c.label }}
+      </a>
+    {% endfor %}
   </div>
-  <div class="stat-card">
-    <div class="stat-label">Categories</div>
-    <div class="stat-val">{{ stats.categories }}</div>
-  </div>
-  <div class="stat-card">
-    <div class="stat-label">Low Stock Alerts</div>
-    <div class="stat-val warn">{{ stats.low_stock }}</div>
-  </div>
-</div>
 
-<div class="section-head">
-  <h2>{% if q %}Results for "{{ q }}"{% else %}All Products{% endif %}</h2>
-  {% if q %}<a href="/" class="btn btn-outline btn-sm">Clear search</a>{% endif %}
+  <select id="sort-select" class="sort-select" aria-label="Trier les produits">
+    <option value="newest" {% if sort == 'newest' %}selected{% endif %}>Plus récents</option>
+    <option value="price_asc" {% if sort == 'price_asc' %}selected{% endif %}>Prix croissant</option>
+    <option value="price_desc" {% if sort == 'price_desc' %}selected{% endif %}>Prix décroissant</option>
+  </select>
 </div>
 
 {% if products %}
-<div class="product-grid">
-  {% for p in products %}
-  <div class="product-card">
-    <a href="/product/{{ p.id }}">
-      <img src="{{ p.image_url or 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400' }}"
-           alt="{{ p.name }}" loading="lazy" />
-    </a>
-    <div class="product-card-body">
-      <a href="/product/{{ p.id }}" class="product-card-name">{{ p.name }}</a>
-      <span class="product-card-cat">{{ p.category }}</span>
-      <span class="badge-stock {% if p.stock == 0 %}badge-out{% elif p.stock < 5 %}badge-low{% else %}badge-ok{% endif %}">
-        {% if p.stock == 0 %}Out of stock{% elif p.stock < 5 %}Low stock ({{ p.stock }}){% else %}In stock{% endif %}
-      </span>
-      <div class="product-card-price">${{ "%.2f"|format(p.price) }}</div>
-    </div>
-    <div class="product-card-footer">
-      <form method="POST" action="/cart/add/{{ p.id }}">
-        <input type="hidden" name="qty" value="1" />
-        <button type="submit" class="btn btn-primary" style="width:100%"
-          {% if p.stock == 0 %}disabled{% endif %}>
-          {% if p.stock == 0 %}Out of Stock{% else %}Add to Cart{% endif %}
-        </button>
-      </form>
-    </div>
+  <div class="products-grid">
+    {% for p in products %}
+      {% set cat = cat_map.get(p['category']) %}
+      <article class="product-card">
+        <a href="{{ url_for('product_detail', pid=p['id']) }}" class="product-thumb">
+          {% if p['image_url'] %}
+            <img src="{{ p['image_url'] }}" alt="{{ p['name'] }}" loading="lazy" />
+          {% else %}
+            <span class="thumb-placeholder">{{ cat.icon if cat else '📦' }}</span>
+          {% endif %}
+
+          {% if p['stock'] <= 0 %}
+            <span class="stock-badge out">Rupture</span>
+          {% elif p['stock'] < 5 %}
+            <span class="stock-badge low">Stock limité ({{ p['stock'] }})</span>
+          {% else %}
+            <span class="stock-badge">En stock</span>
+          {% endif %}
+        </a>
+
+        <div class="product-body">
+          <span class="product-cat">{{ cat.label if cat else p['category'] }}</span>
+          <a href="{{ url_for('product_detail', pid=p['id']) }}" class="product-title">{{ p['name'] }}</a>
+          <div class="product-price">{{ p['price']|fcfa }}</div>
+
+          <div class="product-actions">
+            {% if p['stock'] > 0 %}
+              <form action="{{ url_for('cart_add', pid=p['id']) }}" method="post" style="flex:1">
+                <button type="submit" class="btn btn-primary btn-sm btn-block">+ Ajouter</button>
+              </form>
+            {% else %}
+              <button type="button" class="btn btn-outline btn-sm btn-block" disabled>Indisponible</button>
+            {% endif %}
+            <a href="{{ url_for('product_detail', pid=p['id']) }}" class="btn btn-outline btn-sm">Voir</a>
+          </div>
+        </div>
+      </article>
+    {% endfor %}
   </div>
-  {% endfor %}
-</div>
 {% else %}
-<div class="empty-state">
-  <div class="icon">🔍</div>
-  <h3>No products found</h3>
-  <p>Try a different search term.</p>
-</div>
+  <div class="empty-state">
+    <h3>Aucun produit trouvé</h3>
+    <p style="margin: 8px 0 16px;">Essayez une autre recherche ou affichez toutes les catégories.</p>
+    <a href="{{ url_for('index') }}" class="btn btn-primary btn-sm">Voir tout le catalogue</a>
+  </div>
 {% endif %}
 {% endblock %}

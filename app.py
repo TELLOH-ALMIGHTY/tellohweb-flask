@@ -1,72 +1,168 @@
+"""
+TellohWeb — Boutique E-commerce (Flask + SQLite)
+Développé par Telloh
+"""
+
 import os
+import secrets
 import sqlite3
-from flask import Flask, render_template, request, redirect, url_for, session, flash
+from functools import wraps
+from pathlib import Path
+
+from flask import (
+    Flask,
+    abort,
+    flash,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
+from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.utils import secure_filename
+
+BASE_DIR = Path(__file__).resolve().parent
+DB_PATH = BASE_DIR / "tellohweb.db"
+UPLOAD_DIR = BASE_DIR / "static" / "uploads"
+ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp"}
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("SESSION_SECRET", "tellohweb-secret-key-2024")
+app.secret_key = os.environ.get("SESSION_SECRET", "tellohweb-dev-secret-2026")
+app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024  # 4 Mo max par image
 
-DB_PATH = os.path.join(os.path.dirname(__file__), "tellohweb.db")
+# Configuration admin (personnalisable via variables d'environnement)
+ADMIN_USER = os.environ.get("ADMIN_USER", "telloh")
+ADMIN_PASSWORD_HASH = generate_password_hash(os.environ.get("ADMIN_PASSWORD", "Telloh2026!"))
+ADMIN_LOGIN_PATH = os.environ.get("ADMIN_LOGIN_PATH", "/gestion-telloh/connexion")
+if not ADMIN_LOGIN_PATH.startswith("/"):
+    ADMIN_LOGIN_PATH = "/" + ADMIN_LOGIN_PATH
+
+MOMO_NUMBER = os.environ.get("MOMO_NUMBER", "67X XX XX XX")
+OM_NUMBER = os.environ.get("OM_NUMBER", "69X XX XX XX")
 
 CATEGORIES = [
-    {"id": "shower",    "label": "Shower & Bath", "icon": "🚿"},
-    {"id": "sports",    "label": "Sports Gear",   "icon": "⚽"},
-    {"id": "furniture", "label": "Furniture",      "icon": "🛋️"},
-    {"id": "gardening", "label": "Gardening",      "icon": "🌿"},
-    {"id": "hitech",    "label": "High-Tech",      "icon": "💻"},
+    {"id": "hitech", "label": "High-Tech", "icon": "💻"},
+    {"id": "sports", "label": "Sport & Fitness", "icon": "⚽"},
+    {"id": "furniture", "label": "Maison & Bureau", "icon": "🛋️"},
+    {"id": "shower", "label": "Bain & Soins", "icon": "🧴"},
+    {"id": "gardening", "label": "Jardin", "icon": "🌿"},
 ]
 
+PAYMENT_METHODS = [
+    {
+        "id": "cash",
+        "label": "Paiement à la réception (Cash)",
+        "desc": "Réglez en espèces directement à la livraison.",
+    },
+    {
+        "id": "mtn_momo",
+        "label": "MTN Mobile Money (MoMo)",
+        "desc": f"Transfert vers le {MOMO_NUMBER} puis confirmation téléphonique.",
+    },
+    {
+        "id": "orange_money",
+        "label": "Orange Money (OM)",
+        "desc": f"Transfert vers le {OM_NUMBER} puis confirmation téléphonique.",
+    },
+    {
+        "id": "other",
+        "label": "Autre mode de paiement",
+        "desc": "Virement bancaire ou arrangement direct avec le vendeur.",
+    },
+]
+
+ORDER_STATUSES = ["En attente", "Confirmée", "En livraison", "Livrée", "Annulée"]
+
 SEED_PRODUCTS = [
-    ("Rainfall Shower Head",   "shower",    49.99, 30, "https://images.unsplash.com/photo-1552321554-5fefe8c9ef14?w=400", "Luxury 12-inch rainfall shower head with 304 stainless steel and easy universal installation."),
-    ("Bamboo Bath Mat",        "shower",    19.99, 50, "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=400", "Eco-friendly bamboo bath mat with natural antimicrobial properties."),
-    ("Towel Warmer Rack",      "shower",    89.99, 15, "https://images.unsplash.com/photo-1585771724684-38269d6639fd?w=400", "Electric towel warmer rack, stainless steel, wall-mounted."),
-    ("Aromatherapy Shower Kit","shower",    34.99, 40, "https://images.unsplash.com/photo-1608248597279-f99d160bfcbc?w=400", "Set of 6 essential oil shower steamers for a spa-like experience."),
-    ("Yoga Mat Pro",           "sports",    59.99, 25, "https://images.unsplash.com/photo-1601925228520-71be4d37d8de?w=400", "Non-slip 6mm thick TPE yoga mat with alignment lines and carry strap."),
-    ("Adjustable Dumbbells",   "sports",   199.99, 10, "https://images.unsplash.com/photo-1526506118085-60ce8714f8c5?w=400", "Space-saving adjustable dumbbell set from 5 to 52.5 lbs per hand."),
-    ("Running Shoes X1",       "sports",   129.99, 20, "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400", "Lightweight breathable running shoes with responsive cushioning."),
-    ("Jump Rope Pro",          "sports",    24.99, 60, "https://images.unsplash.com/photo-1598289431512-b97b0917afba?w=400", "Speed jump rope with ball bearings and adjustable cable."),
-    ("Ergonomic Office Chair", "furniture",349.99,  8, "https://images.unsplash.com/photo-1505843513577-22bb7d21e455?w=400", "Mesh back ergonomic office chair with lumbar support and adjustable armrests."),
-    ("Solid Oak Coffee Table", "furniture",279.99,  5, "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=400", "Handcrafted solid oak coffee table with minimalist Scandinavian design."),
-    ("Bookshelf Ladder",       "furniture",149.99, 12, "https://images.unsplash.com/photo-1594620302200-9a762244a156?w=400", "5-tier leaning ladder bookshelf in rustic industrial style."),
-    ("Velvet Accent Chair",    "furniture",229.99,  7, "https://images.unsplash.com/photo-1567538096621-38d2284b23ff?w=400", "Luxurious velvet accent chair with solid wood legs in emerald green."),
-    ("Garden Hose 50ft",       "gardening", 39.99, 35, "https://images.unsplash.com/photo-1416879595882-3373a0480b5b?w=400", "Flexible expandable garden hose with 7-pattern spray nozzle."),
-    ("Raised Garden Bed",      "gardening", 89.99, 18, "https://images.unsplash.com/photo-1592150621744-aca64f48394a?w=400", "Cedar wood raised garden bed, 4x4ft, naturally rot-resistant."),
-    ("Herb Seed Kit",          "gardening", 22.99, 70, "https://images.unsplash.com/photo-1583486914637-8b6a234f1f18?w=400", "12-variety organic herb garden starter kit with peat pods and markers."),
-    ("Solar Garden Lights",    "gardening", 44.99, 45, "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400", "Pack of 8 waterproof solar-powered LED pathway lights."),
-    ("Wireless Earbuds Pro",   "hitech",    89.99, 22, "https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=400", "True wireless earbuds with ANC, 30hr battery, and IPX5 water resistance."),
-    ("Smart Watch Series 5",   "hitech",   249.99, 14, "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400", "Advanced smartwatch with health tracking, GPS, and 5-day battery life."),
-    ("Mechanical Keyboard",    "hitech",   139.99, 16, "https://images.unsplash.com/photo-1541140532154-b024d705b90a?w=400", "TKL mechanical keyboard with Cherry MX switches and RGB backlighting."),
+    ("Écouteurs Sans Fil Pro", "hitech", 25000, 18, "", "Réduction de bruit, autonomie 24h et boîtier de charge compact."),
+    ("Montre Connectée Sport", "hitech", 32000, 12, "", "Suivi d'activité, notifications appels/messages et étanche."),
+    ("Clavier Mécanique Compact", "hitech", 42000, 9, "", "Rétroéclairage sobre et frappe réactive pour coder ou jouer."),
+    ("Tapis de Yoga 6mm", "sports", 12000, 22, "", "Matière antidérapante avec sangle de transport incluse."),
+    ("Haltères Réglables 20kg", "sports", 48000, 6, "", "Paire d'haltères modulables pour l'entraînement à domicile."),
+    ("Corde à Sauter Pro", "sports", 6500, 35, "", "Roulements fluides et câble réglable pour le cardio."),
+    ("Chaise de Bureau Ergonomique", "furniture", 75000, 5, "", "Dossier respirant avec soutien lombaire et hauteur réglable."),
+    ("Bureau Minimaliste Bois", "furniture", 95000, 4, "", "Surface spacieuse et solide, idéale pour le travail ou les études."),
+    ("Gel Douche Verveine 500ml", "shower", 5500, 30, "", "Formule douce et rafraîchissante pour un usage quotidien."),
+    ("Lot de Serviettes Bambou", "shower", 14000, 16, "", "Tissu épais, doux et très absorbant."),
+    ("Kit Graines Aromatiques", "gardening", 7000, 25, "", "Assortiment facile à planter sur balcon ou en jardin."),
+    ("Lampes Solaires Jardin (x4)", "gardening", 18000, 14, "", "Éclairage LED étanche avec recharge solaire automatique."),
 ]
 
 
 def get_db():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON;")
     return conn
 
 
 def init_db():
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     conn = get_db()
-    conn.execute("""
+    conn.executescript(
+        """
         CREATE TABLE IF NOT EXISTS products (
             id          INTEGER PRIMARY KEY AUTOINCREMENT,
-            name        TEXT    NOT NULL,
-            category    TEXT    NOT NULL,
-            price       REAL    NOT NULL,
+            name        TEXT NOT NULL,
+            category    TEXT NOT NULL,
+            price       REAL NOT NULL,
             stock       INTEGER NOT NULL DEFAULT 0,
-            image_url   TEXT,
-            description TEXT,
+            image_url   TEXT NOT NULL DEFAULT '',
+            description TEXT NOT NULL DEFAULT '',
             created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-    conn.commit()
+        );
+
+        CREATE TABLE IF NOT EXISTS orders (
+            id             INTEGER PRIMARY KEY AUTOINCREMENT,
+            reference      TEXT UNIQUE NOT NULL,
+            customer_name  TEXT NOT NULL,
+            phone          TEXT NOT NULL,
+            city           TEXT NOT NULL,
+            address        TEXT NOT NULL,
+            payment_method TEXT NOT NULL,
+            payment_phone  TEXT NOT NULL DEFAULT '',
+            note           TEXT NOT NULL DEFAULT '',
+            total          REAL NOT NULL,
+            status         TEXT NOT NULL DEFAULT 'En attente',
+            created_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS order_items (
+            id           INTEGER PRIMARY KEY AUTOINCREMENT,
+            order_id     INTEGER NOT NULL,
+            product_id   INTEGER,
+            product_name TEXT NOT NULL,
+            unit_price   REAL NOT NULL,
+            qty          INTEGER NOT NULL,
+            FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+        );
+        """
+    )
     count = conn.execute("SELECT COUNT(*) FROM products").fetchone()[0]
     if count == 0:
         conn.executemany(
             "INSERT INTO products (name, category, price, stock, image_url, description) VALUES (?, ?, ?, ?, ?, ?)",
-            SEED_PRODUCTS
+            SEED_PRODUCTS,
         )
-        conn.commit()
+    conn.commit()
     conn.close()
+
+
+def allowed_file(filename):
+    return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
+
+
+def save_uploaded_image(file_storage):
+    if not file_storage or not file_storage.filename:
+        return ""
+    if not allowed_file(file_storage.filename):
+        raise ValueError("Format d'image non supporté (png, jpg, jpeg ou webp).")
+    clean_name = secure_filename(file_storage.filename)
+    ext = clean_name.rsplit(".", 1)[1].lower()
+    unique_name = f"prod_{secrets.token_hex(6)}.{ext}"
+    file_storage.save(UPLOAD_DIR / unique_name)
+    return f"/static/uploads/{unique_name}"
 
 
 def get_cart():
@@ -78,228 +174,448 @@ def save_cart(cart):
     session.modified = True
 
 
-def cart_count():
-    return sum(item["qty"] for item in get_cart().values())
+def build_cart_summary(conn):
+    items = []
+    subtotal = 0.0
+    for pid_str, entry in get_cart().items():
+        row = conn.execute("SELECT * FROM products WHERE id = ?", (pid_str,)).fetchone()
+        if not row:
+            continue
+        qty = min(max(int(entry.get("qty", 1)), 1), max(int(row["stock"]), 1))
+        line_total = float(row["price"]) * qty
+        subtotal += line_total
+        items.append(
+            {
+                "id": row["id"],
+                "name": row["name"],
+                "category": row["category"],
+                "price": float(row["price"]),
+                "stock": int(row["stock"]),
+                "qty": qty,
+                "image_url": row["image_url"],
+                "line_total": line_total,
+            }
+        )
+    return items, subtotal
+
+
+def category_map():
+    return {c["id"]: c for c in CATEGORIES}
+
+
+def payment_label(method_id):
+    for m in PAYMENT_METHODS:
+        if m["id"] == method_id:
+            return m["label"]
+    return method_id
+
+
+def admin_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not session.get("is_admin"):
+            abort(404)
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+@app.template_filter("fcfa")
+def format_fcfa(value):
+    try:
+        return f"{int(round(float(value))):,}".replace(",", " ") + " FCFA"
+    except (ValueError, TypeError):
+        return "0 FCFA"
 
 
 @app.context_processor
 def inject_globals():
-    return {"categories": CATEGORIES, "cart_count": cart_count()}
+    return {
+        "categories": CATEGORIES,
+        "cat_map": category_map(),
+        "cart_count": sum(int(i.get("qty", 0)) for i in get_cart().values()),
+        "payment_label": payment_label,
+    }
+
+
+# ---------------------------------------------------------
+# Routes publiques (Boutique)
+# ---------------------------------------------------------
 
 
 @app.route("/")
 def index():
-    conn = get_db()
     q = request.args.get("q", "").strip()
+    cat = request.args.get("cat", "").strip()
+    sort = request.args.get("sort", "newest").strip()
+
+    sql = "SELECT * FROM products WHERE 1=1"
+    params = []
+    if cat and cat in category_map():
+        sql += " AND category = ?"
+        params.append(cat)
     if q:
-        products = conn.execute(
-            "SELECT * FROM products WHERE name LIKE ? OR description LIKE ? ORDER BY created_at DESC",
-            (f"%{q}%", f"%{q}%")
-        ).fetchall()
+        sql += " AND (name LIKE ? OR description LIKE ?)"
+        params.extend([f"%{q}%", f"%{q}%"])
+
+    if sort == "price_asc":
+        sql += " ORDER BY price ASC"
+    elif sort == "price_desc":
+        sql += " ORDER BY price DESC"
     else:
-        products = conn.execute("SELECT * FROM products ORDER BY created_at DESC").fetchall()
-    stats = {
-        "total":      conn.execute("SELECT COUNT(*) FROM products").fetchone()[0],
-        "categories": conn.execute("SELECT COUNT(DISTINCT category) FROM products").fetchone()[0],
-        "low_stock":  conn.execute("SELECT COUNT(*) FROM products WHERE stock < 5").fetchone()[0],
-    }
-    conn.close()
-    return render_template("index.html", products=products, stats=stats, q=q)
+        sql += " ORDER BY id DESC"
 
-
-@app.route("/category/<cat_id>")
-def category(cat_id):
-    cat = next((c for c in CATEGORIES if c["id"] == cat_id), None)
-    if not cat:
-        return redirect(url_for("index"))
     conn = get_db()
-    products = conn.execute(
-        "SELECT * FROM products WHERE category = ? ORDER BY created_at DESC", (cat_id,)
-    ).fetchall()
+    products = conn.execute(sql, params).fetchall()
+    total_products = conn.execute("SELECT COUNT(*) FROM products").fetchone()[0]
+    in_stock_count = conn.execute("SELECT COUNT(*) FROM products WHERE stock > 0").fetchone()[0]
     conn.close()
-    return render_template("category.html", products=products, cat=cat)
+
+    return render_template(
+        "index.html",
+        products=products,
+        q=q,
+        active_cat=cat,
+        sort=sort,
+        total_products=total_products,
+        in_stock_count=in_stock_count,
+    )
 
 
-@app.route("/product/<int:pid>")
+@app.route("/produit/<int:pid>")
 def product_detail(pid):
     conn = get_db()
     product = conn.execute("SELECT * FROM products WHERE id = ?", (pid,)).fetchone()
-    conn.close()
     if not product:
-        return redirect(url_for("index"))
-    cat = next((c for c in CATEGORIES if c["id"] == product["category"]), None)
-    return render_template("product.html", product=product, cat=cat)
+        conn.close()
+        abort(404)
+    related = conn.execute(
+        "SELECT * FROM products WHERE category = ? AND id != ? ORDER BY id DESC LIMIT 4",
+        (product["category"], pid),
+    ).fetchall()
+    conn.close()
+    return render_template("product.html", product=product, related=related)
 
 
-@app.route("/cart/add/<int:pid>", methods=["POST"])
-def add_to_cart(pid):
+@app.route("/panier")
+def cart_view():
+    conn = get_db()
+    items, subtotal = build_cart_summary(conn)
+    conn.close()
+    return render_template("cart.html", items=items, subtotal=subtotal)
+
+
+@app.route("/panier/ajouter/<int:pid>", methods=["POST"])
+def cart_add(pid):
     conn = get_db()
     product = conn.execute("SELECT * FROM products WHERE id = ?", (pid,)).fetchone()
     conn.close()
-    if not product:
-        flash("Product not found.", "error")
-        return redirect(url_for("index"))
-    qty = int(request.form.get("qty", 1))
+    if not product or product["stock"] <= 0:
+        flash("Ce produit est indisponible pour le moment.", "error")
+        return redirect(request.referrer or url_for("index"))
+
+    try:
+        qty = max(1, int(request.form.get("qty", 1)))
+    except ValueError:
+        qty = 1
+
     cart = get_cart()
     key = str(pid)
-    if key in cart:
-        cart[key]["qty"] = min(cart[key]["qty"] + qty, product["stock"])
-    else:
-        cart[key] = {"name": product["name"], "price": product["price"], "qty": qty, "image": product["image_url"]}
+    new_qty = cart.get(key, {}).get("qty", 0) + qty
+    cart[key] = {"qty": min(new_qty, int(product["stock"]))}
     save_cart(cart)
-    flash(f'"{product["name"]}" added to cart!', "success")
+    flash(f'« {product["name"]} » ajouté au panier.', "success")
     return redirect(request.referrer or url_for("index"))
 
 
-@app.route("/cart")
-def cart():
-    conn = get_db()
-    items, subtotal = [], 0
-    for pid, item in get_cart().items():
-        row = conn.execute("SELECT * FROM products WHERE id = ?", (pid,)).fetchone()
-        if row:
-            lt = row["price"] * item["qty"]
-            subtotal += lt
-            items.append({"id": pid, "name": row["name"], "price": row["price"],
-                          "qty": item["qty"], "image": row["image_url"],
-                          "line_total": lt, "stock": row["stock"]})
-    conn.close()
-    tax   = round(subtotal * 0.1, 2)
-    total = round(subtotal + tax, 2)
-    return render_template("cart.html", items=items, subtotal=round(subtotal, 2), tax=tax, total=total)
-
-
-@app.route("/cart/update/<pid>", methods=["POST"])
-def update_cart(pid):
-    qty  = int(request.form.get("qty", 1))
+@app.route("/panier/modifier/<int:pid>", methods=["POST"])
+def cart_update(pid):
+    try:
+        qty = int(request.form.get("qty", 1))
+    except ValueError:
+        qty = 1
     cart = get_cart()
-    if pid in cart:
+    key = str(pid)
+    if key in cart:
         if qty <= 0:
-            del cart[pid]
+            del cart[key]
         else:
-            cart[pid]["qty"] = qty
+            conn = get_db()
+            row = conn.execute("SELECT stock FROM products WHERE id = ?", (pid,)).fetchone()
+            conn.close()
+            if row:
+                cart[key]["qty"] = min(qty, int(row["stock"]))
         save_cart(cart)
-    return redirect(url_for("cart"))
+    return redirect(url_for("cart_view"))
 
 
-@app.route("/cart/remove/<pid>", methods=["POST"])
-def remove_from_cart(pid):
+@app.route("/panier/retirer/<int:pid>", methods=["POST"])
+def cart_remove(pid):
     cart = get_cart()
-    cart.pop(pid, None)
+    cart.pop(str(pid), None)
     save_cart(cart)
-    return redirect(url_for("cart"))
+    flash("Article retiré du panier.", "success")
+    return redirect(url_for("cart_view"))
 
 
-@app.route("/cart/clear", methods=["POST"])
-def clear_cart():
+@app.route("/panier/vider", methods=["POST"])
+def cart_clear():
     save_cart({})
-    return redirect(url_for("cart"))
+    flash("Panier vidé.", "success")
+    return redirect(url_for("cart_view"))
 
 
-@app.route("/checkout")
+@app.route("/commande", methods=["GET", "POST"])
 def checkout():
     conn = get_db()
-    items, subtotal = [], 0
-    for pid, item in get_cart().items():
-        row = conn.execute("SELECT * FROM products WHERE id = ?", (pid,)).fetchone()
-        if row:
-            lt = row["price"] * item["qty"]
-            subtotal += lt
-            items.append({"name": row["name"], "qty": item["qty"], "line_total": lt})
+    items, total = build_cart_summary(conn)
+    if not items:
+        conn.close()
+        flash("Votre panier est vide.", "error")
+        return redirect(url_for("index"))
+
+    if request.method == "POST":
+        customer_name = request.form.get("customer_name", "").strip()
+        phone = request.form.get("phone", "").strip()
+        city = request.form.get("city", "").strip()
+        address = request.form.get("address", "").strip()
+        payment_method = request.form.get("payment_method", "cash").strip()
+        payment_phone = request.form.get("payment_phone", "").strip()
+        note = request.form.get("note", "").strip()
+
+        valid_methods = {m["id"] for m in PAYMENT_METHODS}
+        if not customer_name or not phone or not city or not address:
+            conn.close()
+            flash("Merci de remplir votre nom, téléphone, ville et quartier/adresse.", "error")
+            return render_template("checkout.html", items=items, total=total, payment_methods=PAYMENT_METHODS)
+
+        if payment_method not in valid_methods:
+            payment_method = "cash"
+
+        if payment_method in ("mtn_momo", "orange_money") and not payment_phone:
+            conn.close()
+            flash("Indiquez le numéro Mobile Money utilisé pour le paiement.", "error")
+            return render_template("checkout.html", items=items, total=total, payment_methods=PAYMENT_METHODS)
+
+        ref = f"TW-{secrets.token_hex(3).upper()}"
+        cur = conn.execute(
+            """
+            INSERT INTO orders (
+                reference, customer_name, phone, city, address,
+                payment_method, payment_phone, note, total, status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'En attente')
+            """,
+            (ref, customer_name, phone, city, address, payment_method, payment_phone, note, total),
+        )
+        order_id = cur.lastrowid
+
+        for item in items:
+            conn.execute(
+                """
+                INSERT INTO order_items (order_id, product_id, product_name, unit_price, qty)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (order_id, item["id"], item["name"], item["price"], item["qty"]),
+            )
+            conn.execute(
+                "UPDATE products SET stock = MAX(stock - ?, 0) WHERE id = ?",
+                (item["qty"], item["id"]),
+            )
+
+        conn.commit()
+        conn.close()
+        save_cart({})
+        return render_template(
+            "order_success.html",
+            ref=ref,
+            customer_name=customer_name,
+            payment_method=payment_method,
+            payment_phone=payment_phone,
+            total=total,
+            momo_number=MOMO_NUMBER,
+            om_number=OM_NUMBER,
+        )
+
     conn.close()
-    tax   = round(subtotal * 0.1, 2)
-    total = round(subtotal + tax, 2)
-    return render_template("checkout.html", items=items, subtotal=round(subtotal, 2), tax=tax, total=total)
+    return render_template("checkout.html", items=items, total=total, payment_methods=PAYMENT_METHODS)
 
 
-@app.route("/checkout/place", methods=["POST"])
-def place_order():
-    save_cart({})
-    flash("Order placed successfully! Thank you for shopping with TellohWeb.", "success")
+# ---------------------------------------------------------
+# Routes Admin cachées et protégées
+# ---------------------------------------------------------
+
+
+@app.route(ADMIN_LOGIN_PATH, methods=["GET", "POST"])
+def admin_login():
+    if session.get("is_admin"):
+        return redirect(url_for("admin_dashboard"))
+
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        if username == ADMIN_USER and check_password_hash(ADMIN_PASSWORD_HASH, password):
+            session["is_admin"] = True
+            flash("Connexion administrateur réussie.", "success")
+            return redirect(url_for("admin_dashboard"))
+        flash("Identifiant ou mot de passe incorrect.", "error")
+
+    return render_template("admin_login.html")
+
+
+@app.route("/gestion-telloh/deconnexion", methods=["POST"])
+@admin_required
+def admin_logout():
+    session.pop("is_admin", None)
+    flash("Vous êtes déconnecté de l'administration.", "success")
     return redirect(url_for("index"))
 
 
-@app.route("/admin")
-def admin():
+@app.route("/gestion-telloh")
+@admin_required
+def admin_dashboard():
     conn = get_db()
-    products = conn.execute("SELECT * FROM products ORDER BY created_at DESC").fetchall()
+    products = conn.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
+    orders_rows = conn.execute("SELECT * FROM orders ORDER BY id DESC LIMIT 30").fetchall()
+    orders = []
+    for o in orders_rows:
+        o_dict = dict(o)
+        o_dict["items"] = conn.execute(
+            "SELECT product_name, unit_price, qty FROM order_items WHERE order_id = ?", (o["id"],)
+        ).fetchall()
+        orders.append(o_dict)
+
     stats = {
-        "total":       len(products),
-        "categories":  conn.execute("SELECT COUNT(DISTINCT category) FROM products").fetchone()[0],
-        "low_stock":   conn.execute("SELECT COUNT(*) FROM products WHERE stock < 5").fetchone()[0],
-        "total_value": conn.execute("SELECT COALESCE(SUM(price * stock), 0) FROM products").fetchone()[0],
+        "total_products": len(products),
+        "low_stock": conn.execute("SELECT COUNT(*) FROM products WHERE stock < 5").fetchone()[0],
+        "orders_count": conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0],
+        "revenue": conn.execute(
+            "SELECT COALESCE(SUM(total), 0) FROM orders WHERE status != 'Annulée'"
+        ).fetchone()[0],
     }
     conn.close()
-    return render_template("admin.html", products=products, stats=stats)
+    return render_template(
+        "admin.html",
+        products=products,
+        orders=orders,
+        stats=stats,
+        order_statuses=ORDER_STATUSES,
+    )
 
 
-@app.route("/admin/add", methods=["POST"])
-def admin_add():
-    name        = request.form.get("name", "").strip()
-    category    = request.form.get("category", "").strip()
-    price_raw   = request.form.get("price", "0")
-    stock_raw   = request.form.get("stock", "0")
-    image_url   = request.form.get("image_url", "").strip()
+@app.route("/gestion-telloh/produit/ajouter", methods=["POST"])
+@admin_required
+def admin_add_product():
+    name = request.form.get("name", "").strip()
+    category = request.form.get("category", "").strip()
     description = request.form.get("description", "").strip()
+    image_url = request.form.get("image_url", "").strip()
 
-    if not name or not category:
-        flash("Name and category are required.", "error")
-        return redirect(url_for("admin"))
+    if not name or category not in category_map():
+        flash("Le nom et une catégorie valide sont requis.", "error")
+        return redirect(url_for("admin_dashboard"))
+
     try:
-        price = float(price_raw)
-        stock = int(stock_raw)
+        price = max(0.0, float(request.form.get("price", "0")))
+        stock = max(0, int(request.form.get("stock", "0")))
     except ValueError:
-        flash("Price and stock must be valid numbers.", "error")
-        return redirect(url_for("admin"))
+        flash("Prix et stock doivent être des nombres valides.", "error")
+        return redirect(url_for("admin_dashboard"))
+
+    uploaded = request.files.get("image_file")
+    if uploaded and uploaded.filename:
+        try:
+            image_url = save_uploaded_image(uploaded)
+        except ValueError as err:
+            flash(str(err), "error")
+            return redirect(url_for("admin_dashboard"))
 
     conn = get_db()
     conn.execute(
         "INSERT INTO products (name, category, price, stock, image_url, description) VALUES (?, ?, ?, ?, ?, ?)",
-        (name, category, price, stock, image_url, description)
+        (name, category, price, stock, image_url, description),
     )
     conn.commit()
     conn.close()
-    flash(f'"{name}" added successfully!', "success")
-    return redirect(url_for("admin"))
+    flash(f'Produit « {name} » ajouté avec succès.', "success")
+    return redirect(url_for("admin_dashboard"))
 
 
-@app.route("/admin/edit/<int:pid>", methods=["POST"])
-def admin_edit(pid):
-    name        = request.form.get("name", "").strip()
-    category    = request.form.get("category", "").strip()
-    image_url   = request.form.get("image_url", "").strip()
+@app.route("/gestion-telloh/produit/<int:pid>/modifier", methods=["POST"])
+@admin_required
+def admin_edit_product(pid):
+    name = request.form.get("name", "").strip()
+    category = request.form.get("category", "").strip()
     description = request.form.get("description", "").strip()
+    image_url = request.form.get("image_url", "").strip()
+
+    if not name or category not in category_map():
+        flash("Nom ou catégorie invalide.", "error")
+        return redirect(url_for("admin_dashboard"))
+
     try:
-        price = float(request.form.get("price", "0"))
-        stock = int(request.form.get("stock", "0"))
+        price = max(0.0, float(request.form.get("price", "0")))
+        stock = max(0, int(request.form.get("stock", "0")))
     except ValueError:
-        flash("Price and stock must be valid numbers.", "error")
-        return redirect(url_for("admin"))
+        flash("Prix et stock invalides.", "error")
+        return redirect(url_for("admin_dashboard"))
 
     conn = get_db()
+    current = conn.execute("SELECT image_url FROM products WHERE id = ?", (pid,)).fetchone()
+    if not current:
+        conn.close()
+        abort(404)
+
+    final_img = image_url if image_url else current["image_url"]
+    uploaded = request.files.get("image_file")
+    if uploaded and uploaded.filename:
+        try:
+            final_img = save_uploaded_image(uploaded)
+        except ValueError as err:
+            conn.close()
+            flash(str(err), "error")
+            return redirect(url_for("admin_dashboard"))
+
     conn.execute(
         "UPDATE products SET name=?, category=?, price=?, stock=?, image_url=?, description=? WHERE id=?",
-        (name, category, price, stock, image_url, description, pid)
+        (name, category, price, stock, final_img, description, pid),
     )
     conn.commit()
     conn.close()
-    flash(f'"{name}" updated.', "success")
-    return redirect(url_for("admin"))
+    flash(f'Produit « {name} » mis à jour.', "success")
+    return redirect(url_for("admin_dashboard"))
 
 
-@app.route("/admin/delete/<int:pid>", methods=["POST"])
-def admin_delete(pid):
+@app.route("/gestion-telloh/produit/<int:pid>/supprimer", methods=["POST"])
+@admin_required
+def admin_delete_product(pid):
     conn = get_db()
     row = conn.execute("SELECT name FROM products WHERE id = ?", (pid,)).fetchone()
     if row:
         conn.execute("DELETE FROM products WHERE id = ?", (pid,))
         conn.commit()
-        flash(f'"{row["name"]}" deleted.', "success")
+        flash(f'Produit « {row["name"]} » supprimé.', "success")
     conn.close()
-    return redirect(url_for("admin"))
+    return redirect(url_for("admin_dashboard"))
 
+
+@app.route("/gestion-telloh/commande/<int:oid>/statut", methods=["POST"])
+@admin_required
+def admin_update_order_status(oid):
+    status = request.form.get("status", "").strip()
+    if status not in ORDER_STATUSES:
+        flash("Statut invalide.", "error")
+        return redirect(url_for("admin_dashboard"))
+    conn = get_db()
+    conn.execute("UPDATE orders SET status = ? WHERE id = ?", (status, oid))
+    conn.commit()
+    conn.close()
+    flash("Statut de la commande mis à jour.", "success")
+    return redirect(url_for("admin_dashboard"))
+
+
+# Initialise la base automatiquement au chargement
+init_db()
 
 if __name__ == "__main__":
-    init_db()
     port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port, debug=False)
+    app.run(host="0.0.0.0", port=port, debug=True)

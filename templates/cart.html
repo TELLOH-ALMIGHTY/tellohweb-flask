@@ -1,63 +1,61 @@
 {% extends "base.html" %}
-{% block title %} — Cart{% endblock %}
-{% block page_title %}🛒 Shopping Cart{% endblock %}
+{% block title %}Mon panier — TellohWeb{% endblock %}
 
 {% block content %}
+<h1 style="font-size: 1.5rem; margin-bottom: 18px;">Mon panier</h1>
+
 {% if items %}
-<div class="cart-layout">
-  <div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
-      <h2 style="font-size:18px;font-weight:700">Cart Items ({{ items|length }})</h2>
-      <form method="POST" action="/cart/clear">
-        <button type="submit" class="btn btn-outline btn-sm" onclick="return confirm('Clear cart?')">
-          🗑 Clear All
-        </button>
-      </form>
-    </div>
-    {% for item in items %}
-    <div class="cart-item">
-      <img src="{{ item.image or 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400' }}"
-           alt="{{ item.name }}" />
-      <div class="cart-item-info">
-        <h4>{{ item.name }}</h4>
-        <p>${{ "%.2f"|format(item.price) }} each</p>
-      </div>
-      <form method="POST" action="/cart/update/{{ item.id }}" class="cart-item-qty">
-        <button type="submit" name="qty" value="{{ item.qty - 1 }}" class="btn btn-outline btn-sm">−</button>
-        <input type="number" name="qty" value="{{ item.qty }}" min="1" max="{{ item.stock }}"
-               onchange="this.form.submit()" style="width:56px;text-align:center" />
-        <button type="submit" name="qty" value="{{ item.qty + 1 }}" class="btn btn-outline btn-sm"
-          {% if item.qty >= item.stock %}disabled{% endif %}>+</button>
-      </form>
-      <div class="cart-item-price">${{ "%.2f"|format(item.line_total) }}</div>
-      <form method="POST" action="/cart/remove/{{ item.id }}">
-        <button type="submit" class="btn btn-danger btn-sm" title="Remove">✕</button>
-      </form>
-    </div>
-    {% endfor %}
+  <div class="panel table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Produit</th>
+          <th>Prix unitaire</th>
+          <th>Quantité</th>
+          <th>Sous-total</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+          <tr>
+            <td><strong>{{ item.name }}</strong></td>
+            <td>{{ item.price|fcfa }}</td>
+            <td>
+              <form action="{{ url_for('cart_update', pid=item.id) }}" method="post" style="display:flex; gap:6px; align-items:center;">
+                <input type="number" name="qty" value="{{ item.qty }}" min="0" max="{{ item.stock }}" style="width:68px; padding:6px; border:1px solid var(--border); border-radius:6px;" />
+                <button type="submit" class="btn btn-outline btn-sm">OK</button>
+              </form>
+            </td>
+            <td><strong>{{ item.line_total|fcfa }}</strong></td>
+            <td>
+              <form action="{{ url_for('cart_remove', pid=item.id) }}" method="post">
+                <button type="submit" class="btn btn-danger btn-sm">Retirer</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </div>
 
-  <div>
-    <div class="card">
-      <h3 style="font-size:16px;font-weight:700;margin-bottom:16px">Order Summary</h3>
-      <div class="summary-row"><span>Subtotal</span><span>${{ "%.2f"|format(subtotal) }}</span></div>
-      <div class="summary-row"><span>Tax (10%)</span><span>${{ "%.2f"|format(tax) }}</span></div>
-      <div class="summary-row total"><span>Total</span><span>${{ "%.2f"|format(total) }}</span></div>
-      <a href="/checkout" class="btn btn-primary" style="width:100%;margin-top:20px;justify-content:center;padding:14px">
-        Proceed to Checkout →
-      </a>
-      <a href="/" class="btn btn-outline" style="width:100%;margin-top:10px;justify-content:center">
-        ← Continue Shopping
-      </a>
+  <div class="panel" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
+    <div>
+      <div style="font-size:0.85rem; color:var(--muted);">Total à payer</div>
+      <div style="font-size:1.6rem; font-weight:800; color:var(--blue-dk);">{{ subtotal|fcfa }}</div>
+    </div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <form action="{{ url_for('cart_clear') }}" method="post">
+        <button type="submit" class="btn btn-outline">Vider le panier</button>
+      </form>
+      <a href="{{ url_for('checkout') }}" class="btn btn-primary">Passer la commande →</a>
     </div>
   </div>
-</div>
 {% else %}
-<div class="empty-state">
-  <div class="icon">🛒</div>
-  <h3>Your cart is empty</h3>
-  <p>Add some products to get started.</p>
-  <a href="/" class="btn btn-primary" style="margin-top:16px">Browse Products</a>
-</div>
+  <div class="empty-state">
+    <h3>Votre panier est vide</h3>
+    <p style="margin: 8px 0 16px;">Découvrez nos articles et ajoutez vos produits préférés.</p>
+    <a href="{{ url_for('index') }}" class="btn btn-primary btn-sm">Parcourir la boutique</a>
+  </div>
 {% endif %}
 {% endblock %}

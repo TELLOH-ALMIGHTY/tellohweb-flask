@@ -1,54 +1,72 @@
 {% extends "base.html" %}
-{% block title %} — {{ product.name }}{% endblock %}
-{% block page_title %}{{ product.name }}{% endblock %}
+{% block title %}{{ product['name'] }} — TellohWeb{% endblock %}
 
 {% block content %}
-<div class="breadcrumb">
-  <a href="/">Dashboard</a> /
-  {% if cat %}<a href="/category/{{ cat.id }}">{{ cat.label }}</a> / {% endif %}
-  <span>{{ product.name }}</span>
-</div>
+{% set cat = cat_map.get(product['category']) %}
+<p style="margin-bottom: 16px; font-size: 0.88rem; color: var(--muted);">
+  <a href="{{ url_for('index') }}" style="color: var(--blue); font-weight: 600;">← Retour au catalogue</a>
+</p>
 
-<div class="product-detail">
-  <div>
-    <img src="{{ product.image_url or 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400' }}"
-         alt="{{ product.name }}" />
-  </div>
-  <div>
-    {% if cat %}
-    <div class="product-card-cat" style="font-size:14px;margin-bottom:6px">
-      {{ cat.icon }} {{ cat.label }}
-    </div>
-    {% endif %}
-    <h1>{{ product.name }}</h1>
-    <span class="badge-stock {% if product.stock == 0 %}badge-out{% elif product.stock < 5 %}badge-low{% else %}badge-ok{% endif %}" style="font-size:13px">
-      {% if product.stock == 0 %}Out of stock{% elif product.stock < 5 %}Only {{ product.stock }} left!{% else %}✓ In stock ({{ product.stock }}){% endif %}
-    </span>
-    <div class="price">${{ "%.2f"|format(product.price) }}</div>
-    <p>{{ product.description or "No description available." }}</p>
-
-    {% if product.stock > 0 %}
-    <form method="POST" action="/cart/add/{{ product.id }}">
-      <div class="qty-row">
-        <label for="qty">Quantity:</label>
-        <input type="number" name="qty" id="qty" value="1" min="1" max="{{ product.stock }}" />
-      </div>
-      <button type="submit" class="btn btn-primary" style="width:100%;padding:14px">
-        🛒 Add to Cart
-      </button>
-    </form>
+<div class="panel split">
+  <div class="detail-img">
+    {% if product['image_url'] %}
+      <img src="{{ product['image_url'] }}" alt="{{ product['name'] }}" />
     {% else %}
-    <button class="btn btn-outline" style="width:100%;padding:14px" disabled>Out of Stock</button>
+      <span style="font-size: 5rem;">{{ cat.icon if cat else '📦' }}</span>
+    {% endif %}
+  </div>
+
+  <div>
+    <span class="product-cat">{{ cat.label if cat else product['category'] }}</span>
+    <h1 style="font-size: 1.7rem; margin: 6px 0 10px;">{{ product['name'] }}</h1>
+    <div style="font-size: 1.6rem; font-weight: 800; color: var(--blue-dk); margin-bottom: 14px;">
+      {{ product['price']|fcfa }}
+    </div>
+
+    <p style="color: var(--muted); margin-bottom: 18px;">
+      {{ product['description'] or "Aucune description détaillée pour le moment." }}
+    </p>
+
+    <p style="font-size: 0.88rem; margin-bottom: 18px;">
+      <strong>Disponibilité :</strong>
+      {% if product['stock'] > 0 %}
+        <span style="color: var(--success); font-weight: 600;">{{ product['stock'] }} en stock</span>
+      {% else %}
+        <span style="color: var(--danger); font-weight: 600;">Rupture de stock</span>
+      {% endif %}
+    </p>
+
+    {% if product['stock'] > 0 %}
+      <form action="{{ url_for('cart_add', pid=product['id']) }}" method="post" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <input type="number" name="qty" value="1" min="1" max="{{ product['stock'] }}" style="width:90px; padding:10px; border:1px solid var(--border); border-radius:8px;" />
+        <button type="submit" class="btn btn-primary">Ajouter au panier</button>
+      </form>
     {% endif %}
 
-    <div style="margin-top:24px;padding:16px;background:var(--bg);border-radius:10px">
-      <div style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:10px;text-transform:uppercase;letter-spacing:.06em">Product Info</div>
-      <div style="display:flex;flex-direction:column;gap:8px;font-size:14px">
-        <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">SKU</span><span>#TW-{{ product.id }}</span></div>
-        <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Category</span><span style="text-transform:capitalize">{{ product.category }}</span></div>
-        <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Price</span><span style="font-weight:600;color:var(--blue)">${{ "%.2f"|format(product.price) }}</span></div>
-      </div>
+    <div style="margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 0.84rem; color: var(--muted);">
+      Modes de paiement : Cash à la réception, MTN Mobile Money, Orange Money ou autre arrangement.
     </div>
   </div>
 </div>
+
+{% if related %}
+  <h2 style="font-size: 1.2rem; margin: 26px 0 14px;">Produits similaires</h2>
+  <div class="products-grid">
+    {% for p in related %}
+      <article class="product-card">
+        <a href="{{ url_for('product_detail', pid=p['id']) }}" class="product-thumb">
+          {% if p['image_url'] %}
+            <img src="{{ p['image_url'] }}" alt="{{ p['name'] }}" />
+          {% else %}
+            <span class="thumb-placeholder">{{ cat.icon if cat else '📦' }}</span>
+          {% endif %}
+        </a>
+        <div class="product-body">
+          <a href="{{ url_for('product_detail', pid=p['id']) }}" class="product-title">{{ p['name'] }}</a>
+          <div class="product-price">{{ p['price']|fcfa }}</div>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+{% endif %}
 {% endblock %}
